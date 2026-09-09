@@ -103,8 +103,9 @@
             padding: 30px;
             border-radius: 24px;
             box-shadow: var(--card-shadow);
-            height: 400px;
+            height: 380px;
             border: 1px solid var(--border-subtle);
+            overflow: hidden;
         }
         .full-width { grid-column: span 2; height: 350px; }
 
@@ -141,7 +142,7 @@
 <div class="container">
    <div class="header">
         <div style="display: flex; align-items: center; gap: 16px;">
-            <img src="https://github.com/FinanceMobcall1/DashRecebimentos/blob/main/Mobacall_logos%202026-02.png?raw=true" alt="Logo Mobcall" style="height: 78px; width: auto; object-fit: contain;">
+            <img src="https://github.com/FinanceMobcall1/Dashboard/blob/main/Mobacall_logos%202026-01.png?raw=true" alt="Logo Mobcall" style="height: 78px; width: auto; object-fit: contain;">
             <div>
                 <span class="brand-tag">Management Report</span>
                 <h1>Visão Financeira Mobcall</h1>
@@ -197,15 +198,15 @@
     <div class="grid-charts">
         <div class="chart-box">
             <h2><i class="fa-solid fa-chart-pie"></i> Custos por Centro de Custo</h2>
-            <div style="position: relative; height: 280px; width: 100%;"><canvas id="chartPizza"></canvas></div>
+            <div style="position: relative; height: 260px; width: 100%;"><canvas id="chartPizza"></canvas></div>
         </div>
         <div class="chart-box">
             <h2><i class="fa-solid fa-chart-bar"></i> Fluxo Previsto</h2>
-            <canvas id="chartMov"></canvas>
+            <div style="position: relative; height: 260px; width: 100%;"><canvas id="chartMov"></canvas></div>
         </div>
         <div class="chart-box full-width">
             <h2><i class="fa-solid fa-chart-line"></i> Comparativo de Performance: Real vs. Decisões</h2>
-            <canvas id="chartEvol"></canvas>
+            <div style="position: relative; height: 260px; width: 100%;"><canvas id="chartEvol"></canvas></div>
         </div>
     </div>
 
@@ -325,12 +326,21 @@
             const passaCentro = selCentro === 'todos' || cc.toString().trim() === selCentro;
             return passaMes && passaCentro;
         });
-        const fL = filtrar(dadosBrutos.lanc), fF = filtrar(dadosBrutos.fluxo), fD = filtrar(dadosBrutos.decisoes);
+
+        const fL = filtrar(dadosBrutos.lanc);
+        const fF = filtrar(dadosBrutos.fluxo);
+        const fD = filtrar(dadosBrutos.decisoes);
+
         let rec = 0, des = 0, pen = 0, cc_dados = {}, htmlP = "", htmlS = "", totalSaving = 0, mapaForn = {};
 
+        // CORREÇÃO DO SAVING: Considera apenas pagamentos realizados e tipo voltado para saída/despesa
         dadosBrutos.lanc.forEach(r => {
             let dObj = formatarDataBR(r.data);
-            if (dObj && (String(r.status).toLowerCase().includes("pago") || String(r.status).toLowerCase().includes("realizado"))) {
+            let s = String(r.status || "").toLowerCase();
+            let t = String(r.tipo || "").toLowerCase();
+
+            // Filtra apenas registros realizados E que sejam do tipo despesa/pagamento/saída (exclui receitas)
+            if (dObj && (s.includes("pago") || s.includes("realizado")) && !t.includes("receber") && !t.includes("receita")) {
                 let n = String(r.descricao || "").trim().toUpperCase();
                 let v = Math.abs(num(r.valor));
                 let chave = dObj.getFullYear() * 100 + (dObj.getMonth() + 1);
@@ -360,7 +370,7 @@
                 else { des += Math.abs(v); let cc = r.centro_de_custo || r.centro_custo || r.cc || 'Não Especificado'; cc_dados[cc] = (cc_dados[cc] || 0) + Math.abs(v); }
             } else if (s.includes("pendente")) {
                 pen += Math.abs(v);
-                htmlP += `<tr><td>${r.data || '-'}</td><td>${r.descricao || '-'}</td><td>${t}</td><td style="color:${t.includes('receber')?'#10b981':'#ef4444'}">${real(v)}</td></tr>`;
+                htmlP += `<tr><td>${r.data || '-'}</td><td>${r.descricao || '-'}</td><td>${t}</td><td style="color:${t.includes('receber')?'#34d399':'#f87171'}">${real(v)}</td></tr>`;
             }
         });
 
@@ -395,15 +405,32 @@
             options: common
         });
 
+        const observacoes = fD.map(d => d.observacoes || d.observacao || d.obs || null);
+        const tooltipPostIt = {
+            enabled: false,
+            external: function(context) {
+                let el = document.getElementById('chartjs-postit');
+                if (!el) { el = document.createElement('div'); el.id = 'chartjs-postit'; el.style.cssText = "position:absolute; background:#2d2410; border:1px solid #d4af37; border-left:4px solid #fbbf24; padding:10px; font-size:13px; color:#fef3c7; max-width:220px; z-index:9999; pointer-events:none; border-radius:8px;"; document.body.appendChild(el); }
+                const model = context.tooltip;
+                if (model.opacity === 0) { el.style.opacity = '0'; return; }
+                const obs = observacoes[model.dataPoints[0]?.dataIndex];
+                el.innerHTML = `<strong>${model.dataPoints[0].label}</strong><br>${obs ? `📌 <em>${obs}</em>` : 'Sem observações'}`;
+                el.style.opacity = '1';
+                el.style.left = context.chart.canvas.getBoundingClientRect().left + model.caretX + 20 + 'px';
+                el.style.top = context.chart.canvas.getBoundingClientRect().top + model.caretY + 'px';
+            }
+        };
+
         if (charts.e) charts.e.destroy();
         charts.e = new Chart(document.getElementById('chartEvol'), {
             type: 'line',
             data: { labels: fF.map(d => d.data || ""), datasets: [{ label: 'Fluxo Real', data: fF.map(d => num(d.saldo_final)), borderColor: '#3b82f6', tension: 0.4, pointRadius: 4 }, { label: 'Projeção Decisões', data: fD.map(d => num(d.saldo_final)), borderColor: '#f87171', borderDash: [5,5], tension: 0.4, pointRadius: 4 }] },
-            options: { ...common, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { family: 'Inter' }, color: '#94a3b8' } } } }
+            options: { ...common, plugins: { ...common.plugins, tooltip: tooltipPostIt } }
         });
     }
 
     function toggleMenuExport() { document.getElementById('exportMenu').classList.toggle('aberto'); }
+
     async function exportarPDF(modo) {
         document.getElementById('exportMenu').classList.remove('aberto');
         const { jsPDF } = window.jspdf;
