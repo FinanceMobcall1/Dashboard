@@ -236,8 +236,9 @@
     const LINK_LANCAMENTOS = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRHb_OWO8wTWjXG3DN31SrQKUaS0lDi-1ZMMGuyiuO9aY4t8PewQT_wtviFS904RirhNEcRaZ9l76U2/pub?gid=165446579&single=true&output=csv";
     const LINK_FLUXO = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRHb_OWO8wTWjXG3DN31SrQKUaS0lDi-1ZMMGuyiuO9aY4t8PewQT_wtviFS904RirhNEcRaZ9l76U2/pub?gid=1838851070&single=true&output=csv";
     const LINK_DECISOES = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRHb_OWO8wTWjXG3DN31SrQKUaS0lDi-1ZMMGuyiuO9aY4t8PewQT_wtviFS904RirhNEcRaZ9l76U2/pub?gid=417072815&single=true&output=csv";
+    const LINK_CAIXA = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRHb_OWO8wTWjXG3DN31SrQKUaS0lDi-1ZMMGuyiuO9aY4t8PewQT_wtviFS904RirhNEcRaZ9l76U2/pub?gid=857573760&single=true&output=csv";
 
-    let dadosBrutos = { lanc: [], fluxo: [], decisoes: [] };
+    let dadosBrutos = { lanc: [], fluxo: [], decisoes: [], caixa: [] };
     let charts = {};
 
     function atualizarDados() {
@@ -251,6 +252,7 @@
         });
         Papa.parse(LINK_FLUXO, { download: true, header: true, dynamicTyping: true, complete: res => { dadosBrutos.fluxo = normalizarColunas(res.data); aplicarFiltro(); }});
         Papa.parse(LINK_DECISOES, { download: true, header: true, dynamicTyping: true, complete: res => { dadosBrutos.decisoes = normalizarColunas(res.data); aplicarFiltro(); }});
+        Papa.parse(LINK_CAIXA, { download: true, header: false, dynamicTyping: false, complete: res => { dadosBrutos.caixa = res.data; aplicarFiltro(); }});
     }
 
     function normalizarColunas(dados) {
@@ -333,13 +335,11 @@
 
         let rec = 0, des = 0, pen = 0, cc_dados = {}, htmlP = "", htmlS = "", totalSaving = 0, mapaForn = {};
 
-        // CORREÇÃO DO SAVING: Considera apenas pagamentos realizados e tipo voltado para saída/despesa
         dadosBrutos.lanc.forEach(r => {
             let dObj = formatarDataBR(r.data);
             let s = String(r.status || "").toLowerCase();
             let t = String(r.tipo || "").toLowerCase();
 
-            // Filtra apenas registros realizados E que sejam do tipo despesa/pagamento/saída (exclui receitas)
             if (dObj && (s.includes("pago") || s.includes("realizado")) && !t.includes("receber") && !t.includes("receita")) {
                 let n = String(r.descricao || "").trim().toUpperCase();
                 let v = Math.abs(num(r.valor));
@@ -374,11 +374,18 @@
             }
         });
 
+        // BUSCA O CAIXA ATUAL DIRETAMENTE DA PLANILHA (Linha 4, Coluna C -> índice row[3], col 2)
+        let valorCaixaDisponivel = 0;
+        if (dadosBrutos.caixa && dadosBrutos.caixa.length >= 4) {
+            valorCaixaDisponivel = num(dadosBrutos.caixa[3][2]);
+        }
+
         document.getElementById('kpiRec').innerText = real(rec);
         document.getElementById('kpiDes').innerText = real(des);
         document.getElementById('kpiSaving').innerText = real(totalSaving);
         document.getElementById('kpiPend').innerText = real(pen);
-        document.getElementById('kpiSaldo').innerText = real(rec - des);
+        document.getElementById('kpiSaldo').innerText = real(valorCaixaDisponivel); // Exibe o valor total da célula C4
+
         document.getElementById('tabelaSavings').querySelector('tbody').innerHTML = htmlS || "<tr><td colspan='4'>Nenhuma redução identificada.</td></tr>";
         document.getElementById('tabelaPendentes').querySelector('tbody').innerHTML = htmlP || "<tr><td colspan='4'>Sem pendências.</td></tr>";
         renderCharts(cc_dados, fF, fD);
