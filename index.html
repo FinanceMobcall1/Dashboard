@@ -228,7 +228,7 @@
             <h2><i class="fa-solid fa-piggy-bank" style="color: var(--success)"></i> Registro de Savings</h2>
             <div class="pdf-scroll">
                 <table id="tabelaSavings">
-                    <thead><tr><th>Fornecedor</th><th>Descrição</th><th>Maior valor</th><th>Menor valor</th><th>Saving real</th></tr></thead>
+                    <thead><tr><th>Fornecedor (coluna descrição)</th><th>Maior valor</th><th>Menor valor</th><th>Saving real</th></tr></thead>
                     <tbody></tbody>
                 </table>
             </div>
@@ -382,19 +382,15 @@
 
         let rec = 0, des = 0, pen = 0, cc_dados = {}, htmlP = "", htmlS = "", totalSaving = 0, mapaForn = {};
 
-        // Saving consolidado por fornecedor + descrição, usando todo o histórico.
-        // A comparação não depende do mês, da data reconhecida ou do status do lançamento.
+        // O nome do fornecedor está registrado na coluna "Descrição".
+        // Agrupa todos os lançamentos desse fornecedor no histórico completo.
         dadosBrutos.lanc.forEach(r => {
-            const fornecedor = String(r.fornecedor || "").trim();
-            const descricao = String(r.descricao || "").trim();
+            const fornecedor = String(r.descricao || "").trim();
             const valor = Math.abs(num(r.valor));
 
-            if (fornecedor && descricao && valor > 0) {
-                const chave = JSON.stringify([
-                    fornecedor.toLocaleUpperCase().replace(/\s+/g, " "),
-                    descricao.toLocaleUpperCase().replace(/\s+/g, " ")
-                ]);
-                if (!mapaForn[chave]) mapaForn[chave] = {fornecedor, descricao, valores: []};
+            if (fornecedor && valor > 0) {
+                const chave = fornecedor.toLocaleUpperCase().replace(/\s+/g, " ").trim();
+                if (!mapaForn[chave]) mapaForn[chave] = {fornecedor, valores: []};
                 mapaForn[chave].valores.push(valor);
             }
         });
@@ -406,10 +402,9 @@
             if (maior > menor) {
                 const saving = Math.round((maior - menor) * 100) / 100;
                 totalSaving += saving;
-                htmlS += `<tr><td><strong>${item.fornecedor}</strong></td><td>${item.descricao}</td><td>${real(maior)}</td><td>${real(menor)}</td><td><span class="badge-saving">↓ ${real(saving)}</span></td></tr>`;
+                htmlS += `<tr><td><strong>${item.fornecedor}</strong></td><td>${real(maior)}</td><td>${real(menor)}</td><td><span class="badge-saving">↓ ${real(saving)}</span></td></tr>`;
             }
         });
-
                 fL.forEach(r => {
             let v = num(r.valor), s = String(r.status || "").toLowerCase(), t = String(r.tipo || "").toLowerCase();
             if (s.includes("realizado") || s.includes("pago") || s.includes("recebido")) {
@@ -432,7 +427,7 @@
         document.getElementById('kpiSaving').innerText = real(totalSaving);
         document.getElementById('kpiPend').innerText = real(pen);
 
-        document.getElementById('tabelaSavings').querySelector('tbody').innerHTML = htmlS || "<tr><td colspan='5'>Nenhuma redução identificada.</td></tr>";
+        document.getElementById('tabelaSavings').querySelector('tbody').innerHTML = htmlS || "<tr><td colspan='4'>Nenhuma redução identificada.</td></tr>";
         document.getElementById('tabelaPendentes').querySelector('tbody').innerHTML = htmlP || "<tr><td colspan='4'>Sem pendências.</td></tr>";
         renderCharts(cc_dados, fF, fD);
     }
