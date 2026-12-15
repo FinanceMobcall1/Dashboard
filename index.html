@@ -406,7 +406,7 @@
             if (maior > menor) {
                 const saving = Math.round((maior - menor) * 100) / 100;
                 totalSaving += saving;
-                htmlS += "<tr><td><strong>" + item.fornecedor + "</strong></td><td>" + item.descricao + "</td><td>" + real(maior) + "</td><td>" + real(menor) + "</td><td><span class=\\"badge-saving\\">↓ " + real(saving) + "</span></td></tr>";
+                htmlS += `<tr><td><strong>${item.fornecedor}</strong></td><td>${item.descricao}</td><td>${real(maior)}</td><td>${real(menor)}</td><td><span class="badge-saving">↓ ${real(saving)}</span></td></tr>`;
             }
         });
 
