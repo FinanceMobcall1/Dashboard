@@ -210,11 +210,6 @@
             <span>Pendências Totais</span>
             <strong id="kpiPend">R$ 0,00</strong>
         </div>
-        <div class="kpi-card" style="background: linear-gradient(145deg, #1e3a8a, #1e293b); border: 1px solid rgba(59, 130, 246, 0.4);">
-            <i class="fa-solid fa-wallet" style="color: white; opacity: 0.3;"></i>
-            <span style="color: rgba(255,255,255,0.7)">Saldo de Caixa</span>
-            <strong id="kpiSaldo" style="color: white">R$ 0,00</strong>
-        </div>
     </div>
 
     <div class="grid-charts">
@@ -433,7 +428,6 @@
         document.getElementById('kpiDes').innerText = real(des);
         document.getElementById('kpiSaving').innerText = real(totalSaving);
         document.getElementById('kpiPend').innerText = real(pen);
-        document.getElementById('kpiSaldo').innerText = real(valorCaixaDisponivel); // Exibe o valor total da célula C4
 
         document.getElementById('tabelaSavings').querySelector('tbody').innerHTML = htmlS || "<tr><td colspan='4'>Nenhuma redução identificada.</td></tr>";
         document.getElementById('tabelaPendentes').querySelector('tbody').innerHTML = htmlP || "<tr><td colspan='4'>Sem pendências.</td></tr>";
