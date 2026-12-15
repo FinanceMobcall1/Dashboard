@@ -228,7 +228,7 @@
             <h2><i class="fa-solid fa-piggy-bank" style="color: var(--success)"></i> Registro de Savings</h2>
             <div class="pdf-scroll">
                 <table id="tabelaSavings">
-                    <thead><tr><th>Fornecedor (coluna descrição)</th><th>Maior valor</th><th>Menor valor</th><th>Saving real</th></tr></thead>
+                    <thead><tr><th>Fornecedor (coluna descrição)</th><th>Primeiro pagamento</th><th>Pagamento mais recente</th><th>Saving real</th></tr></thead>
                     <tbody></tbody>
                 </table>
             </div>
@@ -382,31 +382,37 @@
 
         let rec = 0, des = 0, pen = 0, cc_dados = {}, htmlP = "", htmlS = "", totalSaving = 0, mapaForn = {};
 
-        // O nome do fornecedor está registrado na coluna "Descrição".
-        // Agrupa todos os lançamentos desse fornecedor no histórico completo.
-        dadosBrutos.lanc.forEach(r => {
+        // Saving compara o primeiro pagamento realizado com o pagamento realizado mais recente.
+        // O fornecedor está identificado na coluna "Descrição".
+        dadosBrutos.lanc.forEach((r, indice) => {
             const fornecedor = String(r.descricao || "").trim();
             const fornecedorNormalizado = fornecedor.toLocaleLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
             const valor = Math.abs(num(r.valor));
+            const status = String(r.status || "").toLocaleLowerCase();
+            const data = formatarDataBR(r.data);
 
-            // Receita e tarifas bancárias não representam fornecedores para o cálculo de saving.
+            // Exclui receitas, tarifas bancárias, lançamentos sem data/valor e não pagos.
+            if (!fornecedor || !valor || !data || isNaN(data.getTime())) return;
             if (fornecedorNormalizado.includes("receita") || fornecedorNormalizado.includes("tarifa bancaria")) return;
+            if (!(status.includes("pago") || status.includes("realizado"))) return;
 
-            if (fornecedor && valor > 0) {
-                const chave = fornecedor.toLocaleUpperCase().replace(/\s+/g, " ").trim();
-                if (!mapaForn[chave]) mapaForn[chave] = {fornecedor, valores: []};
-                mapaForn[chave].valores.push(valor);
-            }
+            const chave = fornecedor.toLocaleUpperCase().replace(/\\s+/g, " ").trim();
+            if (!mapaForn[chave]) mapaForn[chave] = {fornecedor, pagamentos: []};
+            mapaForn[chave].pagamentos.push({data, valor, indice});
         });
 
         Object.values(mapaForn).forEach(item => {
-            if (item.valores.length < 2) return;
-            const maior = Math.max(...item.valores);
-            const menor = Math.min(...item.valores);
-            if (maior > menor) {
-                const saving = Math.round((maior - menor) * 100) / 100;
+            item.pagamentos.sort((a, b) => a.data - b.data || a.indice - b.indice);
+            if (item.pagamentos.length < 2) return;
+
+            const primeiro = item.pagamentos[0];
+            const recente = item.pagamentos[item.pagamentos.length - 1];
+            const saving = Math.round((primeiro.valor - recente.valor) * 100) / 100;
+
+            // Só registra saving quando o custo mais recente é menor que o primeiro.
+            if (saving > 0) {
                 totalSaving += saving;
-                htmlS += `<tr><td><strong>${item.fornecedor}</strong></td><td>${real(maior)}</td><td>${real(menor)}</td><td><span class="badge-saving">↓ ${real(saving)}</span></td></tr>`;
+                htmlS += `<tr><td><strong>${item.fornecedor}</strong></td><td>${real(primeiro.valor)}</td><td>${real(recente.valor)}</td><td><span class="badge-saving">↓ ${real(saving)}</span></td></tr>`;
             }
         });
                 fL.forEach(r => {
