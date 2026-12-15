@@ -382,23 +382,20 @@
 
         let rec = 0, des = 0, pen = 0, cc_dados = {}, htmlP = "", htmlS = "", totalSaving = 0, mapaForn = {};
 
-        // Saving consolidado por fornecedor + descrição, considerando todo o histórico
-        // e apenas lançamentos efetivamente pagos/realizados.
+        // Saving consolidado por fornecedor + descrição, usando todo o histórico.
+        // A comparação não depende do mês, da data reconhecida ou do status do lançamento.
         dadosBrutos.lanc.forEach(r => {
-            const dObj = formatarDataBR(r.data);
-            const status = String(r.status || "").toLowerCase();
-            const tipo = String(r.tipo || "").toLowerCase();
             const fornecedor = String(r.fornecedor || "").trim();
             const descricao = String(r.descricao || "").trim();
+            const valor = Math.abs(num(r.valor));
 
-            if (dObj && (status.includes("pago") || status.includes("realizado")) &&
-                !tipo.includes("receber") && !tipo.includes("receita") && fornecedor && descricao) {
-                const valor = Math.abs(num(r.valor));
-                if (valor > 0) {
-                    const chave = JSON.stringify([fornecedor.toUpperCase(), descricao.toUpperCase()]);
-                    if (!mapaForn[chave]) mapaForn[chave] = {fornecedor, descricao, valores: []};
-                    mapaForn[chave].valores.push({valor, data: dObj});
-                }
+            if (fornecedor && descricao && valor > 0) {
+                const chave = JSON.stringify([
+                    fornecedor.toLocaleUpperCase().replace(/\\s+/g, " "),
+                    descricao.toLocaleUpperCase().replace(/\\s+/g, " ")
+                ]);
+                if (!mapaForn[chave]) mapaForn[chave] = {fornecedor, descricao, valores: []};
+                mapaForn[chave].valores.push(valor);
             }
         });
 
