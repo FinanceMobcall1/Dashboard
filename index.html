@@ -228,7 +228,7 @@
             <h2><i class="fa-solid fa-piggy-bank" style="color: var(--success)"></i> Registro de Savings</h2>
             <div class="pdf-scroll">
                 <table id="tabelaSavings">
-                    <thead><tr><th>Fornecedor</th><th>Histórico</th><th>Atual</th><th>Resultado</th></tr></thead>
+                    <thead><tr><th>Fornecedor</th><th>Descrição</th><th>Maior valor</th><th>Menor valor</th><th>Saving real</th></tr></thead>
                     <tbody></tbody>
                 </table>
             </div>
@@ -382,35 +382,38 @@
 
         let rec = 0, des = 0, pen = 0, cc_dados = {}, htmlP = "", htmlS = "", totalSaving = 0, mapaForn = {};
 
+        // Saving consolidado por fornecedor + descrição, considerando todo o histórico
+        // e apenas lançamentos efetivamente pagos/realizados.
         dadosBrutos.lanc.forEach(r => {
-            let dObj = formatarDataBR(r.data);
-            let s = String(r.status || "").toLowerCase();
-            let t = String(r.tipo || "").toLowerCase();
+            const dObj = formatarDataBR(r.data);
+            const status = String(r.status || "").toLowerCase();
+            const tipo = String(r.tipo || "").toLowerCase();
+            const fornecedor = String(r.fornecedor || "").trim();
+            const descricao = String(r.descricao || "").trim();
 
-            if (dObj && (s.includes("pago") || s.includes("realizado")) && !t.includes("receber") && !t.includes("receita")) {
-                let n = String(r.descricao || "").trim().toUpperCase();
-                let v = Math.abs(num(r.valor));
-                let chave = dObj.getFullYear() * 100 + (dObj.getMonth() + 1);
-                if (n && v > 0) {
-                    if (!mapaForn[n]) mapaForn[n] = {};
-                    mapaForn[n][chave] = {v: (mapaForn[n][chave]?.v || 0) + v, l: dObj.toLocaleDateString('pt-BR', {month:'short', year:'2-digit'})};
+            if (dObj && (status.includes("pago") || status.includes("realizado")) &&
+                !tipo.includes("receber") && !tipo.includes("receita") && fornecedor && descricao) {
+                const valor = Math.abs(num(r.valor));
+                if (valor > 0) {
+                    const chave = JSON.stringify([fornecedor.toUpperCase(), descricao.toUpperCase()]);
+                    if (!mapaForn[chave]) mapaForn[chave] = {fornecedor, descricao, valores: []};
+                    mapaForn[chave].valores.push({valor, data: dObj});
                 }
             }
         });
 
-        Object.keys(mapaForn).forEach(f => {
-            let mKeys = Object.keys(mapaForn[f]).map(Number).sort((a,b)=>a-b);
-            for(let i=1; i<mKeys.length; i++) {
-                let dAnt = mapaForn[f][mKeys[i-1]], dAtu = mapaForn[f][mKeys[i]];
-                if(dAtu.v < dAnt.v) {
-                    let eco = dAnt.v - dAtu.v;
-                    totalSaving += eco;
-                    htmlS += `<tr><td><strong>${f}</strong></td><td>${dAnt.l}: ${real(dAnt.v)}</td><td>${dAtu.l}: ${real(dAtu.v)}</td><td><span class="badge-saving">↓ ${real(eco)}</span></td></tr>`;
-                }
+        Object.values(mapaForn).forEach(item => {
+            if (item.valores.length < 2) return;
+            const maior = item.valores.reduce((a, b) => b.valor > a.valor ? b : a);
+            const menor = item.valores.reduce((a, b) => b.valor < a.valor ? b : a);
+            if (maior.valor > menor.valor) {
+                const saving = Math.round((maior.valor - menor.valor) * 100) / 100;
+                totalSaving += saving;
+                htmlS += "<tr><td><strong>" + item.fornecedor + "</strong></td><td>" + item.descricao + "</td><td>" + real(maior.valor) + "</td><td>" + real(menor.valor) + "</td><td><span class=\"badge-saving\">↓ " + real(saving) + "</span></td></tr>";
             }
         });
 
-        fL.forEach(r => {
+                fL.forEach(r => {
             let v = num(r.valor), s = String(r.status || "").toLowerCase(), t = String(r.tipo || "").toLowerCase();
             if (s.includes("realizado") || s.includes("pago") || s.includes("recebido")) {
                 if (t.includes("receber")) rec += v;
@@ -432,7 +435,7 @@
         document.getElementById('kpiSaving').innerText = real(totalSaving);
         document.getElementById('kpiPend').innerText = real(pen);
 
-        document.getElementById('tabelaSavings').querySelector('tbody').innerHTML = htmlS || "<tr><td colspan='4'>Nenhuma redução identificada.</td></tr>";
+        document.getElementById('tabelaSavings').querySelector('tbody').innerHTML = htmlS || "<tr><td colspan='5'>Nenhuma redução identificada.</td></tr>";
         document.getElementById('tabelaPendentes').querySelector('tbody').innerHTML = htmlP || "<tr><td colspan='4'>Sem pendências.</td></tr>";
         renderCharts(cc_dados, fF, fD);
     }
