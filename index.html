@@ -386,7 +386,11 @@
         // Agrupa todos os lançamentos desse fornecedor no histórico completo.
         dadosBrutos.lanc.forEach(r => {
             const fornecedor = String(r.descricao || "").trim();
+            const fornecedorNormalizado = fornecedor.toLocaleLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
             const valor = Math.abs(num(r.valor));
+
+            // Receita e tarifas bancárias não representam fornecedores para o cálculo de saving.
+            if (fornecedorNormalizado.includes("receita") || fornecedorNormalizado.includes("tarifa bancaria")) return;
 
             if (fornecedor && valor > 0) {
                 const chave = fornecedor.toLocaleUpperCase().replace(/\s+/g, " ").trim();
