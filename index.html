@@ -534,11 +534,15 @@
     function renderizarGestaoCaixa(linhas) {
         const celula = (r,c) => String(linhas[r]?.[c] ?? '').trim();
         const valorNumero = v => {
+            if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
             if (!v || v === '-') return 0;
             const n = Number(String(v).replace(/R\$\s?/g,'').replace(/\./g,'').replace(',','.').trim());
             return Number.isFinite(n) ? n : 0;
         };
-        const moeda = v => valorNumero(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+        const moeda = v => {
+            const numero = valorNumero(v);
+            return numero.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+        };
         const contas = [];
         for (let i=2; i<linhas.length; i++) {
             const fornecedor=celula(i,1), vencimento=celula(i,3), status=celula(i,4), valor=celula(i,2);
@@ -558,7 +562,7 @@
         const totalBancos=bancos.find(x=>x.banco.toLowerCase()==='total')?.saldo || '';
         const totalEntradas=linhas.find(r=>String(r?.[10]||'').trim().toUpperCase()==='TOTAL')?.[11] || '';
         const atrasadas=contas.filter(x=>x.status.toLowerCase()==='atrasado');
-        const totalAtrasado=atrasadas.reduce((s,x)=>s+valorNumero(x.valor),0);
+        const totalAtrasado=Math.round(atrasadas.reduce((s,x)=>s+valorNumero(x.valor),0)*100)/100;
 
         document.getElementById('caixaKpiSaldo').innerText=totalBancos ? moeda(totalBancos) : '—';
         document.getElementById('caixaKpiPagar').innerText=totalPagar ? moeda(totalPagar) : '—';
