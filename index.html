@@ -388,13 +388,12 @@
             const fornecedor = String(r.descricao || "").trim();
             const fornecedorNormalizado = fornecedor.toLocaleLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
             const valor = Math.abs(num(r.valor));
-            const status = String(r.status || "").toLocaleLowerCase();
             const data = formatarDataBR(r.data);
 
-            // Exclui receitas, tarifas bancárias, lançamentos sem data/valor e não pagos.
+            // Exclui receitas, tarifas bancárias e lançamentos sem data/valor.
+            // O status é ignorado: entram pagamentos realizados e pendentes.
             if (!fornecedor || !valor || !data || isNaN(data.getTime())) return;
             if (fornecedorNormalizado.includes("receita") || fornecedorNormalizado.includes("tarifa bancaria")) return;
-            if (!(status.includes("pago") || status.includes("realizado"))) return;
 
             const chave = fornecedor.toLocaleUpperCase().replace(/\\s+/g, " ").trim();
             if (!mapaForn[chave]) mapaForn[chave] = {fornecedor, pagamentos: []};
